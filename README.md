@@ -1,6 +1,6 @@
 # mq-open-api-skill
 
-民强 / 德强·永强经营数据开放 API 的公开脱敏版 Skill（`v2.4.0`，2026-12-26）。
+民强 / 德强·永强经营数据开放 API 的公开脱敏版 Skill（`v2.5.0`，2026-12-26）。
 
 本仓库只包含供 AI 阅读的 API 使用规范 `SKILL.md`：
 
@@ -51,5 +51,5 @@ mkdir -p "<skills_dir>/mq-open-api" && curl -fsSL \
 
 ## 版本
 
-- 当前 Skill / API：`2.4.0`
+- 当前 Skill / API：`2.5.0`（新增 `/wages/settlement` 工资结算表：固定/其他/全厂口径、5000 封顶拆分与明细）
 - 更新摘要见 `SKILL.md` 顶部及 `/meta.api_version`；服务端官方 `/skill` 始终为最新完整版。

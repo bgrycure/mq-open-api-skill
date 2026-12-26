@@ -1,13 +1,14 @@
 ---
 name: mq-open-api
-description: 使用民强、德强/永强经营数据开放 API（最高权限只读审计接口，v2.4.0）查询生产、销售、库存、工资、出菇房/数据监控（含菌包状态/生长天数/历史采菇日期）、主数据、原始表、操作/改动留痕，并做对账与审计。Use when 需要通过 https://mqswjs.cn/open-api/v1 或 https://mqswjs.cn/dq-open-api/v1 查数、对账、核查历史库存、查工资明细、查改前改后日志，或判断数据口径/限制/数据质量风险时。只读，不用于修改业务数据。
+description: 使用民强、德强/永强经营数据开放 API（最高权限只读审计接口，v2.5.0）查询生产、销售、库存、工资、工资结算表（固定/其他/全厂）、出菇房/数据监控（含菌包状态/生长天数/历史采菇日期）、主数据、原始表、操作/改动留痕，并做对账与审计。Use when 需要通过 https://mqswjs.cn/open-api/v1 或 https://mqswjs.cn/dq-open-api/v1 查数、对账、核查历史库存、查工资明细/工资结算表、查改前改后日志，或判断数据口径/限制/数据质量风险时。只读，不用于修改业务数据。
 ---
 
-# 民强 / 德强·永强 经营数据开放 API（审计版 v2.4.0）
+# 民强 / 德强·永强 经营数据开放 API（审计版 v2.5.0）
 
 > 面向后续使用该 API 的 AI。**先读本文再调用**，尤其是「口径与常见陷阱」。
 > API 是只读的（只有 GET）；任何写操作、改库、改配置都不属于本 skill 范围。
 > 本文为 GitHub 公开脱敏版，只含 API 使用规范，**不包含任何 API Key、密码或人员/工资明细**；实际查数仍需向管理员申请对应厂区的 API Key 并按其权限只读调用。
+> **v2.5.0 更新（2026-12-26，t1403）**：新增 `GET /wages/settlement`（工资结算表：固定工资结算表/其他工资结算单/全厂合并），返回与 WMS 工资结算单一致的 5000 封顶拆分、应发/实发取整与倒拆分项、其他工资（班组计件/计时+包装+菇片+奖惩登记）及逐条明细（`details=1`），并带口径 `rules`/`checks`/`warnings`；德强/永强必须指定 `factory=DQ|YQ`。使用前请确认 `/meta.api_version >= 2.5.0`。
 > **v2.4.0 更新（2026-12-26，t1401）**：①`/grow-room/production`（v3）与 `/grow-room/rooms.bag_info`（v2）新增出菇房菌包信息：`has_bags`/`bag_status`（有菌包/无菌包空房/未知）、`growth_days`（已生长天数=当天−入库日）、`harvest_dates`（历史采菇日期，合并日报 caigu 与 cycles.harvest_date），`/grow-room/overview`（v3）新增 `production.bag_summary`；②同步德强 2026-12-24 起出菇房日报自动回填生产/无菌包库（`is_unpacked_room`/`biz_tags.no_bag`），德强 `grow_room_production` 不再为空；③新增 `/raw/yq-daily-reports` 读取永强车间日报（`yq_daily_reports`，培养/冷却净化/打包）；④`/raw/daily-reports` 在德强库支持 `factory=DQ` 并返回 `factory` 字段。使用前请确认 `/meta.api_version >= 2.4.0`，旧版请重新下载本 Skill。
 
 ## 0. 硬规则（违反会导致审计结论出错）
@@ -33,7 +34,7 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
 - 错误码：`400` 参数/范围错；`401` Key 缺失/无效；`403` 无 scope 或禁用字段；`404` 未知表/接口/`table_not_available`；`405` 非 GET；`429` 限流；`504` 查询超时。
 - 响应统一 `{"ok":true,...}`；出错 `{"ok":false,"error":"...","message":"..."}`。
 
-### 1.1 Skill 自身下载与一句话安装（v2.3.0 起，供其他 AI Agent 初次接入/更新；当前 v2.4.0）
+### 1.1 Skill 自身下载与一句话安装（v2.3.0 起，供其他 AI Agent 初次接入/更新；当前 v2.5.0）
 
 - **下载地址**（需 Bearer Key，任意有效 Key 均可）：
   - 民强：`GET https://mqswjs.cn/open-api/v1/skill`
@@ -53,8 +54,8 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
 ## 2. 每次任务的标准流程
 
 1. `GET /meta`
-   - 确认 `api_version`（应为 `2.4.0` 或更高；2.2.0 起有数据监控接口，2.4.0 起有菌包/生长/历史采菇字段与 `/raw/yq-daily-reports`）、`factory_code`、`coverage`（数据起止）、`capabilities.audit_trail_tables`、`capabilities.grow_room_monitor`、`capabilities.grow_room_bags`、`capabilities.yq_daily_reports`、`capabilities.skill`、`history_notes`、`factory_notes`、`dept_factory_map`（德强/永强人员厂区白名单）。
-   - 若 `api_version` 低于 `2.1.0`，分页/零价/工资字段可能未修；低于 `2.2.0` 则无数据监控专用接口；低于 `2.4.0` 则没有 `has_bags/growth_days/harvest_dates` 与 `/raw/yq-daily-reports`，需提示用户并按旧字段但不得编造。
+   - 确认 `api_version`（应为 `2.5.0` 或更高；2.2.0 起有数据监控接口，2.4.0 起有菌包/生长/历史采菇字段与 `/raw/yq-daily-reports`，2.5.0 起有 `/wages/settlement` 工资结算表）、`factory_code`、`coverage`（数据起止）、`capabilities.audit_trail_tables`、`capabilities.grow_room_monitor`、`capabilities.grow_room_bags`、`capabilities.yq_daily_reports`、`capabilities.wage_settlement`、`capabilities.skill`、`history_notes`、`factory_notes`、`dept_factory_map`（德强/永强人员厂区白名单）。
+   - 若 `api_version` 低于 `2.1.0`，分页/零价/工资字段可能未修；低于 `2.2.0` 则无数据监控专用接口；低于 `2.4.0` 则没有 `has_bags/growth_days/harvest_dates` 与 `/raw/yq-daily-reports`；低于 `2.5.0` 则没有 `/wages/settlement`，需提示用户并按旧字段但不得编造。
 2. `GET /catalog/definitions`
    - 查本次要用的指标定义（如 `production_daily`、`sales_daily`、`wages_monthly`、`wages_audit`、`inventory_asof`、`logs_changes`、`generic_table`、`factory_scope`、`grow_room_history`、`grow_room_monitor`、`grow_room_production`、`yq_daily_reports`）。
    - 生成回答引用如 `依据 /catalog/definitions#inventory_asof`。
@@ -88,6 +89,7 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
 - `/wages/daily?date=`（单日可变工资：包装+班组+菇片手工）
 - `/wages/monthly?ym=`（固定工资明细 + 班组计件 + 包装计件 + 菇片）
 - `/wages/audit?ym=&detail=summary|employees|full`（审计汇总、月结锁、`closure_checks`、`checks`、`warnings`；**做审计优先用这个**）
+- `/wages/settlement?ym=&kind=all|fixed|other&factory=&dept=&post=&details=0|1`（**工资结算表**：固定工资结算表/其他工资结算单/全厂合并，带口径 `rules`、5000 封顶拆分 `split_rows`、`checks`、`warnings`；德强/永强必填 `factory=DQ|YQ`）
 
 **出菇房 / 数据监控系统（grow_room_*，v2.2.0 起全量接入；v2.4.0 增强菌包/采菇信息；原始表仍可用 `/table/grow_room_*`）**
 - `/grow-room/overview?factory=&stale_minutes=`：监控总览（房间在线汇总、德强容量汇总 `room_capacity`、近15分钟环境、活动告警、生产概况；v3 增加 `production.bag_summary`：`total_records/growing_rooms/no_bags_rooms`）；`def=grow_room_overview.v3`
@@ -173,6 +175,13 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
   - 若某月部分手工包装单价为 0，且数量与菇片出库匹配，可能是“只计产量不计工资”的有意配置；**不要直接认定漏发工资**，需结合产品配置与业务确认。
   - `manual_rows[].price_status` = `ok` / `zero` / `missing`；手工 `qty` 数量单位按商品/录入口径，不一定等于成品包。
   - 菇片散菇片 product_id=41 单价 0 属正常。
+- **工资结算表（t1403，v2.5.0，`/wages/settlement`）**：
+  - `kind=all` 同时返回 `fixed`（固定工资结算表）与 `other`（其他工资结算单）及 `all` 合并汇总；`kind=fixed|other` 只返回对应单。`rules` 内含完整口径、公式、封顶与检查项；`warnings`/`checks` 必须转告，不能忽略。
+  - **固定工资结算表**：取 `wage_fixed_month` 已保存行；列：序号/银行卡号/工号/姓名/部门/岗位/本月天数/应出勤/实际出勤/岗位满勤约定月工资总额(std)/基本/岗位/加班/绩效/全勤/通讯/社保补贴/其他补贴/派工补贴/奖金/计件奖金/应发/其他代扣款(other=other_deduct)/其他扣款(withhold=other_withhold)/代扣社保(sp)/代扣个税/实发/是否在岗/签名/备注。**应发与实发导出时向下取整（Math.floor，不四舍五入）**；实发 > 5000 时第一张实发=5000，应发按 `5000+other+sp+tax+withhold` 反推并重算分项，`split_rows[].net=floor(原实发)-5000`。`totals.net` 为第一张表实发合计，`totals.real_net_total` 含真实小数，`totals.split_net_total` 为差额合计。
+  - **其他工资结算单**：范围=班组计件/计时+扫码包装+手工包装+菇片手工计件+`wage_adjustments`（罚款→`other`、奖金→`bonus`、派工→`dispatch`、其他扣款→`withhold`）。**t1043 起有固定工资的人员如有计件/包装/菇片也并入本单**，不与固定工资互斥、不从其他单剔除。`A=计件/包装/菇片合计`；`real_gross=round2(A+奖金+派工)`、`real_net=round2(real_gross-其他扣款-罚款)`；导出 `gross=floor(round2(real_gross-其他扣款))`、`net=floor(real_net)`；`ad`=有金额的不同日期数；分项按倒拆公式：月/应出勤=自然月天数、`prorate=0`、加班=`round2(2180/当月天数*2*max(0,出勤-4))`、绩效=`round2(出勤*10)`、全勤=`出勤>=4?30:0`、未参保社保补贴=1273（参保为0）、基本=最低工资2180或0、岗位为余额。`real_net>5000` 时第一张实发=5000，应发按 `5000+罚款+其他扣款` 反推，`split_rows[].net=floor(real_net-5000)`；`totals.real_net_total` 为真实实发合计，`totals.split_net_total` 为差额合计。打印版（隐藏其他扣款并从绩效/岗位/基本/加班顺序扣减）本接口不单独返回，`rows` 是结算表原值。
+  - `details=1` 时 `other.rows[].details` 才返回逐条真实明细（日期/来源/班组或工位/工种或商品/数量/单价/金额/罚款/奖金/派工/备注）；不传默认不返明细，避免大响应。`details` 的 `amount` 是金额合计，`gross`/`net` 取整；不要用 `gross` 当 `real_gross`。
+  - **厂区**：民强可省略 `factory` 或传 `MQ`；德强/永强实例**必须**传 `factory=DQ` 或 `factory=YQ`（人员按 `/meta.dept_factory_map` 部门白名单，永强无扫码包装/菇片；不传返回 400 `factory_required`）。全厂工资结算单=`固定-工资结算表`+`其他-结算表` 合并导出；`all.combined_net_total` = 固定/其他第一张表实发净额 + 两单实发差额合计（覆盖全部实发，取整口径；不按人剔除固定工资人员计件）。
+  - **敏感/限制**：`bank_card` 为敏感字段，不得在公开渠道展示；接口只读按当前库重算，固定工资取已保存行，不等同银行实发/财务打款或历史页面快照；与页面导出有差异时以已保存数据和 `warnings` 为准。
 - **工资审计优先 `/wages/audit`**：
   - `detail=summary|employees|full`；`employees` 默认；`full` 才含全部原始 sections；大月响应较大，按需选。
   - `checks`：`pack_no_price_qty`、`pack_zero_price_qty`、`slice no_rate/zero`、`name_only_person_keys`、`fixed_rows_prev/current` 等。
@@ -267,6 +276,10 @@ curl -s -H "Authorization: Bearer $KEY" \
 
 # 工资审计（先 summary 省 Token；需要明细再 employees/full）
 curl -s -H "Authorization: Bearer $KEY" "$BASE_MQ/wages/audit?ym=2026-11&detail=summary"
+# 工资结算表（固定+其他+全厂口径，v2.5.0；德强/永强加 factory=DQ 或 YQ）
+curl -s -H "Authorization: Bearer $KEY" "$BASE_MQ/wages/settlement?ym=2026-11&kind=all"
+# 其他工资含逐条明细（较大，按需）
+curl -s -H "Authorization: Bearer $KEY" "$BASE_MQ/wages/settlement?ym=2026-11&kind=other&details=1"
 
 # 数据监控（出菇房，v2.4.0）：德强同名房间务必带 factory；容量/在线/环境/告警一屏
 curl -s -H "Authorization: Bearer $DQ_KEY" "$BASE_DQ/grow-room/rooms?factory=DQ&room_type=出菇房"
