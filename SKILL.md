@@ -43,7 +43,11 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
 - **给 AI Agent 的一句话安装模板**（把 `<API_KEY>` 换成真实 Key，不要写进公开材料）：
   > 请先从 `https://mqswjs.cn/open-api/v1/skill` 下载并安装 mq-open-api Skill（请求头 `Authorization: Bearer <API_KEY>`，把返回的 `SKILL.md` 保存到你的 skills 目录 `mq-open-api/SKILL.md`），然后按该 Skill 使用开放 API：民强 `https://mqswjs.cn/open-api/v1`、德强/永强 `https://mqswjs.cn/dq-open-api/v1`（用对应厂区 Key，只读查数，不得编造）。
 - **命令行等价**：`mkdir -p "<skills_dir>/mq-open-api" && curl -fsSL -H "Authorization: Bearer $API_KEY" "https://mqswjs.cn/open-api/v1/skill" -o "<skills_dir>/mq-open-api/SKILL.md"`。
-- **无需 Key 的公开下载（仅 Skill 文档，不含 API Key）**：`mkdir -p "<skills_dir>/mq-open-api" && curl -fsSL "https://raw.githubusercontent.com/bgrycure/mq-open-api-skill/main/SKILL.md" -o "<skills_dir>/mq-open-api/SKILL.md"`；也可直接浏览 `https://github.com/bgrycure/mq-open-api-skill`。公开版仅用于阅读 API 规范，数据查询仍须配置对应厂区 API Key。
+- **无需 Key 的公开下载（仅 Skill 文档，不含 API Key）**：
+  - 直接打开公开库：`https://github.com/bgrycure/mq-open-api-skill`（保存 `SKILL.md`）。
+  - raw 地址（部分网络可能访问不了 raw.githubusercontent.com）：`https://raw.githubusercontent.com/bgrycure/mq-open-api-skill/main/SKILL.md`。
+  - raw 不稳定时可用 GitHub 公开 Contents API（已实测无需 Key）：`curl -fsSL -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/bgrycure/mq-open-api-skill/contents/SKILL.md?ref=main" -o "<skills_dir>/mq-open-api/SKILL.md"`。
+  - 公开版仅用于阅读 API 规范，数据查询仍须配置对应厂区 API Key。
 - **更新**：服务端每次请求实时读取 `SKILL.md`，替换文件即时生效、无需重启；公开脱敏版由 GitHub 公开库 `bgrycure/mq-open-api-skill` 的 `SKILL.md` 维护。
 
 ## 2. 每次任务的标准流程

@@ -12,13 +12,24 @@
 
 ## 下载 Skill（无需 Key）
 
+直接打开仓库页面保存 [SKILL.md](./SKILL.md) 即可。
+
+命令行方式一（raw，部分网络可能访问不了 `raw.githubusercontent.com`）：
+
 ```bash
 mkdir -p "<skills_dir>/mq-open-api" && curl -fsSL \
   "https://raw.githubusercontent.com/bgrycure/mq-open-api-skill/main/SKILL.md" \
   -o "<skills_dir>/mq-open-api/SKILL.md"
 ```
 
-也可以直接打开 [SKILL.md](./SKILL.md) 复制保存。
+命令行方式二（GitHub 公开 Contents API，无需 Key，已实测）：
+
+```bash
+mkdir -p "<skills_dir>/mq-open-api" && curl -fsSL \
+  -H "Accept: application/vnd.github.raw" \
+  "https://api.github.com/repos/bgrycure/mq-open-api-skill/contents/SKILL.md?ref=main" \
+  -o "<skills_dir>/mq-open-api/SKILL.md"
+```
 
 ## 需要 Key 的官方下载方式
 
