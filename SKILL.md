@@ -1,13 +1,14 @@
 ---
 name: mq-open-api
-description: 使用民强、德强/永强经营数据开放 API（最高权限只读审计接口，v2.5.0）查询生产、销售、库存、工资、工资结算表（固定/其他/全厂）、出菇房/数据监控（含菌包状态/生长天数/历史采菇日期）、主数据、原始表、操作/改动留痕，并做对账与审计。Use when 需要通过 https://mqswjs.cn/open-api/v1 或 https://mqswjs.cn/dq-open-api/v1 查数、对账、核查历史库存、查工资明细/工资结算表、查改前改后日志，或判断数据口径/限制/数据质量风险时。只读，不用于修改业务数据。
+description: 使用民强、德强/永强经营数据开放 API（最高权限只读审计接口，v2.6.0）查询生产、销售、库存、工资、工资结算表（固定/其他/全厂）、出菇房/数据监控（含菌包状态/生长天数/历史采菇日期）、主数据、原始表、操作/改动留痕，并做对账与审计。Use when 需要通过 https://mqswjs.cn/open-api/v1 或 https://mqswjs.cn/dq-open-api/v1 查数、对账、核查历史库存、查工资明细/工资结算表、查改前改后日志，或判断数据口径/限制/数据质量风险时。只读，不用于修改业务数据。
 ---
 
-# 民强 / 德强·永强 经营数据开放 API（审计版 v2.5.0）
+# 民强 / 德强·永强 经营数据开放 API（审计版 v2.6.0）
 
 > 面向后续使用该 API 的 AI。**先读本文再调用**，尤其是「口径与常见陷阱」。
 > API 是只读的（只有 GET）；任何写操作、改库、改配置都不属于本 skill 范围。
 > 本文为 GitHub 公开脱敏版，只含 API 使用规范，**不包含任何 API Key、密码或人员/工资明细**；实际查数仍需向管理员申请对应厂区的 API Key 并按其权限只读调用。
+> **v2.6.0 更新（2026-12-31，t1420，德强/永强实例）**：永强车间日报 `/raw/yq-daily-reports` 响应默认附带 `field_labels` 中文字段字典（仅本次查询涉及 report_key；每条含 label/unit/standard/note；老 3 表扁平键、新 4 表数组叶子路径如 `rows[].pdate`、`machines[].rows[].weight`、`cabinets[].pressure`；unit/standard 缺失为 null，不得猜测）；`/catalog/definitions` 的 `yq_daily_reports` 升级 1.2.0；`/catalog/tables/yq_daily_reports` 列说明补全。民强实例无该表，API 版本保持 2.5.0。德强/永强使用前确认 `/meta.api_version >= 2.6.0`。
 > **v2.5.0 更新（2026-12-26，t1403）**：新增 `GET /wages/settlement`（工资结算表：固定工资结算表/其他工资结算单/全厂合并），返回与 WMS 工资结算单一致的 5000 封顶拆分、应发/实发取整与倒拆分项、其他工资（班组计件/计时+包装+菇片+奖惩登记）及逐条明细（`details=1`），并带口径 `rules`/`checks`/`warnings`；德强/永强必须指定 `factory=DQ|YQ`。使用前请确认 `/meta.api_version >= 2.5.0`。
 > **v2.4.0 更新（2026-12-26，t1401）**：①`/grow-room/production`（v3）与 `/grow-room/rooms.bag_info`（v2）新增出菇房菌包信息：`has_bags`/`bag_status`（有菌包/无菌包空房/未知）、`growth_days`（已生长天数=当天−入库日）、`harvest_dates`（历史采菇日期，合并日报 caigu 与 cycles.harvest_date），`/grow-room/overview`（v3）新增 `production.bag_summary`；②同步德强 2026-12-24 起出菇房日报自动回填生产/无菌包库（`is_unpacked_room`/`biz_tags.no_bag`），德强 `grow_room_production` 不再为空；③新增 `/raw/yq-daily-reports` 读取永强车间日报（`yq_daily_reports`，培养/冷却净化/打包）；④`/raw/daily-reports` 在德强库支持 `factory=DQ` 并返回 `factory` 字段。使用前请确认 `/meta.api_version >= 2.4.0`，旧版请重新下载本 Skill。
 
@@ -34,7 +35,7 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
 - 错误码：`400` 参数/范围错；`401` Key 缺失/无效；`403` 无 scope 或禁用字段；`404` 未知表/接口/`table_not_available`；`405` 非 GET；`429` 限流；`504` 查询超时。
 - 响应统一 `{"ok":true,...}`；出错 `{"ok":false,"error":"...","message":"..."}`。
 
-### 1.1 Skill 自身下载与一句话安装（v2.3.0 起，供其他 AI Agent 初次接入/更新；当前 v2.5.0）
+### 1.1 Skill 自身下载与一句话安装（v2.3.0 起，供其他 AI Agent 初次接入/更新；当前 v2.6.0）
 
 - **下载地址**（需 Bearer Key，任意有效 Key 均可）：
   - 民强：`GET https://mqswjs.cn/open-api/v1/skill`
@@ -54,7 +55,7 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
 ## 2. 每次任务的标准流程
 
 1. `GET /meta`
-   - 确认 `api_version`（应为 `2.5.0` 或更高；2.2.0 起有数据监控接口，2.4.0 起有菌包/生长/历史采菇字段与 `/raw/yq-daily-reports`，2.5.0 起有 `/wages/settlement` 工资结算表）、`factory_code`、`coverage`（数据起止）、`capabilities.audit_trail_tables`、`capabilities.grow_room_monitor`、`capabilities.grow_room_bags`、`capabilities.yq_daily_reports`、`capabilities.wage_settlement`、`capabilities.skill`、`history_notes`、`factory_notes`、`dept_factory_map`（德强/永强人员厂区白名单）。
+   - 确认 `api_version`（德强/永强应为 `2.6.0` 或更高，民强为 `2.5.0` 或更高；2.2.0 起有数据监控接口，2.4.0 起有菌包/生长/历史采菇字段与 `/raw/yq-daily-reports`，2.5.0 起有 `/wages/settlement` 工资结算表，2.6.0 起德强/永强 `/raw/yq-daily-reports` 附带 `field_labels` 中文字段注释）、`factory_code`、`coverage`（数据起止）、`capabilities.audit_trail_tables`、`capabilities.grow_room_monitor`、`capabilities.grow_room_bags`、`capabilities.yq_daily_reports`、`capabilities.wage_settlement`、`capabilities.skill`、`history_notes`、`factory_notes`、`dept_factory_map`（德强/永强人员厂区白名单）。
    - 若 `api_version` 低于 `2.1.0`，分页/零价/工资字段可能未修；低于 `2.2.0` 则无数据监控专用接口；低于 `2.4.0` 则没有 `has_bags/growth_days/harvest_dates` 与 `/raw/yq-daily-reports`；低于 `2.5.0` 则没有 `/wages/settlement`，需提示用户并按旧字段但不得编造。
 2. `GET /catalog/definitions`
    - 查本次要用的指标定义（如 `production_daily`、`sales_daily`、`wages_monthly`、`wages_audit`、`inventory_asof`、`logs_changes`、`generic_table`、`factory_scope`、`grow_room_history`、`grow_room_monitor`、`grow_room_production`、`yq_daily_reports`）。
@@ -211,6 +212,23 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
   - 永强车间日报：`yq_daily_reports`（`factory=YQ`，`report_key=culture|cooling|packing|liquid_strain|packing_inspect|bag_inspect|sterilizer`；老 3 表为模板字段字符串，t1411 新增 4 表为结构化 JSON，如 rows/machines/cabinets/am/pm/materials/calibration/fine_buckets）；用 `/raw/yq-daily-reports` 读取解析后的 `data`；保存时签名自动写入当前账号姓名，`updated_by_name` 为最后保存人；`bag_inspect`/`sterilizer` 按 `shift=上午|下午` 分条，冷却用 `area+shift`，液体菌种按 `area=东区|西区` 分条（shift 为空）。`data_json` 为大字段，裸表默认省略，需 `full=1`/`fields=data_json`。民强库无此表返回 404 `table_not_available`。
   - 德强 `daily_reports` 有 `factory` 列、民强无；`/raw/daily-reports` 在德强返回 `factory` 并支持 `factory=DQ/YQ` 过滤。
 
+### 4.6 永强每日报表（yq_daily_reports，德强/永强实例，v2.6.0）
+- **7 类 report_key 对照**（`factory=YQ`；老 3 表扁平字符串，新 4 表结构化 JSON，签名保存时自动写入账号姓名，`updated_by_name` 为最后保存人姓名）：
+  - `culture`：培养车间日报；`area=''`、`shift=''`（按日期一条）
+  - `cooling`：冷却室、净化室检查日报；`area`=`东区`/`西区`，`shift`=`上午`/`下午`（仅支持东区上午、东区下午、西区下午）
+  - `packing`：打包车间生产日报；`area=''`、`shift=''`（按日期一条）
+  - `liquid_strain`：液体菌种情况表；`area`=`东区`/`西区`，`shift=''`（东区/西区分条）
+  - `packing_inspect`：打包车间过程检查表；`area=''`、`shift=''`（按日期一条）
+  - `bag_inspect`：菌包重量/高度/中心孔检查表；`area=''`，`shift`=`上午`/`下午`（分条）
+  - `sterilizer`：灭菌柜检查表；`area=''`，`shift`=`上午`/`下午`（分条）
+- **field_labels 用法**：`/raw/yq-daily-reports` 响应默认带 `field_labels`，只返回本次查询涉及 report_key 的字段字典（指定 `report_key` 时仅该表；未指定时按返回行出现的 report_key 给出；不传新参数即可，向后兼容）。每条结构 `{"label":"中文字段名","unit":"单位或null","standard":"标准/范围或null","note":"说明"}`。老 3 表直接按 `data` 的字段名查（如 `field_labels.packing.cab5_am_bags.label`）；新 4 表数组叶子用路径键查（如 `rows[].pdate`、`machines[].rows[].weight`、`cabinets[].pressure`）；数组根键（`rows`/`machines`/`am`/`pm`/`materials`/`calibration`/`fine_buckets`/`cabinets`/`corn_mix_am`/`corn_mix_pm`）的 note 说明每项代表什么及最大行数。
+- **导出某日某表**：`GET /raw/yq-daily-reports?from=2026-12-30&to=2026-12-30&report_key=packing&page_size=500`（最大 366 天、`page_size<=500`；按 `biz_date DESC, id DESC`）。示例：
+  ```bash
+  curl -s -H "Authorization: Bearer $DQ_KEY" "$BASE_DQ/raw/yq-daily-reports?from=2026-12-30&to=2026-12-30&report_key=packing&page_size=500"
+  ```
+- **新 4 表结构化读取注意**：`liquid_strain` 的 `rows[]` 每项一行罐次（最多20行，另有顶层 `operator_sign`）；`packing_inspect` 的 `am[]`/`pm[]` 每项一锅（最多30锅），`materials[]` 每项一种原料（默认9种），`calibration[]` 每组砝码校称一条，`fine_buckets[]` 每桶一条，`corn_mix_am[]`/`corn_mix_pm[]` 每项一台搅拌机；`bag_inspect` 的 `machines[]` 每项一台制包机（6台：①②③④⑦⑧），`machines[].rows[]` 每项一次测量（每台12次）；`sterilizer` 的 `cabinets[]` 每项一台灭菌柜（9台：5–13号）。`data` 已解析为对象；原始文本可用 `/table/yq_daily_reports?full=1&fields=data_json`。
+- **单位/标准缺失规则**：`unit` 或 `standard` 为 `null` 表示前端表单/原模板未标注，**不得自行假设单位、上下限或标准值**；`standard` 仅在表单/模板明示处填写（如菌包重量 4.1–4.2、高度 19.5–20.5、中心孔 18–19、灭菌柜压力 ≥0.125MPa）。字段中文名以 `field_labels` 与 `/catalog/definitions` 的 `yq_daily_reports` 为准。
+
 ## 5. 常见数据风险（以实时 `/meta` 与接口 `warnings` 为准）
 
 - **德强/永强销售金额**：部分历史出库单价/切片金额可能未计价或为空；`priced_pkgs=0`、`amount=0` 可能是数据缺失，不能直接当 0 销售额，应结合 `missing_price_pkgs`/`priced` 与 `warnings` 说明。
@@ -294,7 +312,7 @@ curl -s -H "Authorization: Bearer $KEY" "$BASE_MQ/grow-room/production?room=出�
 curl -s -H "Authorization: Bearer $DQ_KEY" "$BASE_DQ/grow-room/rooms?factory=DQ&room=出菇房5"
 # 逐日采菇数量（德强）
 curl -s -H "Authorization: Bearer $DQ_KEY" "$BASE_DQ/raw/daily-reports?from=2026-12-24&to=2026-12-25&report_type=grow_room&block=caigu&factory=DQ&page_size=100"
-# 永强车间日报（培养/冷却净化/打包；仅德强/永强实例）
+# 永强车间日报（7类；仅德强/永强实例；响应含 field_labels 中文字段注释）
 curl -s -H "Authorization: Bearer $DQ_KEY" "$BASE_DQ/raw/yq-daily-reports?from=2026-12-01&to=2026-12-31&report_key=culture"
 ```
 
