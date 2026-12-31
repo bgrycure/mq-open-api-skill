@@ -104,7 +104,7 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
 
 **车间日报 / 原始明细**
 - `/raw/daily-reports?from=&to=&report_type=&block=&dept=&room_no=&factory=&page=&page_size=`：车间日报原始记录（最大 92 天）。德强库有 `factory` 列（出菇房日报 `report_type=grow_room&factory=DQ`，自 2026-12-24 起；可查 `block=caigu` 逐日采菇）；民强库无 `factory` 列。`def` 见返回/目录。
-- `/raw/yq-daily-reports?from=&to=&report_key=culture|cooling|packing&area=&shift=&factory=&page=&page_size=`：**永强工作台车间日报（`yq_daily_reports`，t1397）**，返回 `data`（`data_json` 解析后的模板手填对象）；`report_key`：`culture` 培养车间日报、`cooling` 冷却室/净化室检查日报（area/shift 区分东区上午/东区下午/西区下午）、`packing` 打包车间生产日报；最大 366 天；仅德强/永强实例有表，民强调用返回 404 `table_not_available`。`def=yq_daily_reports.v1`
+- `/raw/yq-daily-reports?from=&to=&report_key=culture|cooling|packing|liquid_strain|packing_inspect|bag_inspect|sterilizer&area=&shift=&factory=&page=&page_size=`：**永强工作台车间日报（`yq_daily_reports`，t1397+t1411）**，返回 `data`（`data_json` 解析后的对象）；`report_key`：`culture` 培养车间日报、`cooling` 冷却室/净化室检查日报（area/shift 区分东区上午/东区下午/西区下午）、`packing` 打包车间生产日报、`liquid_strain` 液体菌种情况表、`packing_inspect` 打包车间过程检查、`bag_inspect` 菌包重量/高度/中心孔检查（shift=上午/下午）、`sterilizer` 灭菌柜检查表（shift=上午/下午）；老 3 表为模板字段字符串，新 4 表为结构化 JSON（rows/machines/cabinets/am/pm/materials/calibration/fine_buckets 等），保存时签名自动写入账号姓名，`updated_by_name` 为最后保存人；最大 366 天；仅德强/永强实例有表，民强调用返回 404 `table_not_available`。`def=yq_daily_reports.v1`
 
 **主数据**
 - `/master/products`、`/master/customers`、`/master/workstations`、`/master/staff`、`/master/material-items`
@@ -208,7 +208,7 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
   - `/grow-room/production?factory=&room=`（`def=grow_room_production.v3`）：`rooms[]` 每行带 `has_bags/bag_status/growth_days/harvest_dates/last_harvest_date/harvest_count`；`cycles[]` 每行带 `cycle_days`（`COALESCE(harvest_date, DATE(completed_at))−inbound_date`，近似周期天数）。支持 `room=出菇房21` 或 `room=21` 单房过滤；不传 `room` 默认最多 300 行。
   - `/grow-room/rooms`（`def=grow_room_rooms.v2`）：每间都有 `bag_info`（同名字段 + `has_record/no_bag_tag`）；**无生产记录且无 `no_bag` 标签时 `bag_status=unknown`、`has_bags=null`（不能当空房/无菌包）**；例如某房无 production 记录但存在 caigu-only 日报时，`harvest_dates` 可能有值而状态仍为 `unknown`。`production` 对象也带计算字段。
   - `/grow-room/overview`（`def=grow_room_overview.v3`）：`production.bag_summary={total_records,growing_rooms,no_bags_rooms}`，具体数量以实时接口为准。
-  - 永强车间日报：`yq_daily_reports`（`factory=YQ`，`report_key=culture|cooling|packing`，`data_json` 手填字段无公式），用 `/raw/yq-daily-reports` 读取解析后的 `data`；`data_json` 为大字段，裸表默认省略，需 `full=1`/`fields=data_json`。民强库无此表返回 404 `table_not_available`。
+  - 永强车间日报：`yq_daily_reports`（`factory=YQ`，`report_key=culture|cooling|packing|liquid_strain|packing_inspect|bag_inspect|sterilizer`；老 3 表为模板字段字符串，t1411 新增 4 表为结构化 JSON，如 rows/machines/cabinets/am/pm/materials/calibration/fine_buckets）；用 `/raw/yq-daily-reports` 读取解析后的 `data`；保存时签名自动写入当前账号姓名，`updated_by_name` 为最后保存人；`bag_inspect`/`sterilizer` 按 `shift=上午|下午` 分条，冷却用 `area+shift`。`data_json` 为大字段，裸表默认省略，需 `full=1`/`fields=data_json`。民强库无此表返回 404 `table_not_available`。
   - 德强 `daily_reports` 有 `factory` 列、民强无；`/raw/daily-reports` 在德强返回 `factory` 并支持 `factory=DQ/YQ` 过滤。
 
 ## 5. 常见数据风险（以实时 `/meta` 与接口 `warnings` 为准）
