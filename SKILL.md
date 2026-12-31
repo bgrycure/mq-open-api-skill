@@ -132,8 +132,8 @@ description: 使用民强、德强/永强经营数据开放 API（最高权限�
 
 ### 4.1 生产与质量
 - **产量 = 已入库扫码 `DATE(inbound_at)` 当日** + `manual_piece_output` 菇片折 kg；**`production_date` 只是标签/工资核对日期，pending（`inbound_at IS NULL`）不计产量**（民强有数万 pending 标签，别用 `production_date` 统计产量）。
-- 排除：`deleted_at IS NOT NULL`、`status='voided' AND void_reason_code='multi_label'`、内部换包工位（`workstations.name='内部换包工位'` 或 `code='WS00' AND batch_no='20261019-WS00'`）。
-- **WS00 零号工位 `wage_excluded=1`**：包装工资全部排除 WS00；产量只排除内部换包工位与 20261019 批次，所以产量可能包含 WS00 其他批次。产量与包装工资对不上时，先查 WS00 与内部换包口径。
+- 排除：`deleted_at IS NOT NULL`、`status='voided' AND void_reason_code='multi_label'`、内部换包工位（`workstations.name='内部换包工位'` 或 `code='WS00' AND batch_no IN ('20261019-WS00','20261225-WS00','20261228-WS00')`）。
+- **WS00 零号工位 `wage_excluded=1`**：包装工资全部排除 WS00；产量只排除内部换包工位与 WS00 内部换包批次（20261019-WS00、20261225-WS00、20261228-WS00），所以产量可能包含 WS00 其他批次。产量与包装工资对不上时，先查 WS00 与内部换包口径。
 - 单位：1 吨=1000kg；1kg=2 斤；吨保留 2 位；正品率/次菇率/菇片率分母=全部产量吨（含菇片）；正品=特级/一级/二级/三级/四级/小蕾。
 
 ### 4.2 历史库存 `/inventory?at=`（重点）
